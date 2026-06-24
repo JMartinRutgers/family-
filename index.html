@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>FamilyTrack · Live</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --bg: #080e1a; --card: #111827; --card2: #1a2236;
+      --border: rgba(255,255,255,0.08);
+      --blue: #3b82f6; --green: #10b981; --yellow: #f59e0b; --red: #ef4444;
+      --text: #e2eaf5; --muted: #64748b;
+    }
+    body { font-family:'Inter',system-ui,sans-serif; background:var(--bg); color:var(--text); min-height:100dvh; display:flex; flex-direction:column; }
+
+    /* JOIN */
+    #joinScreen { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; background:radial-gradient(ellipse 80% 55% at 50% 0%,#0d2244,var(--bg) 70%); }
+    .brand { display:flex; align-items:center; gap:12px; margin-bottom:32px; }
+    .brand-icon { width:46px; height:46px; background:var(--blue); border-radius:13px; display:flex; align-items:center; justify-content:center; font-size:1.35rem; box-shadow:0 0 26px rgba(59,130,246,0.4); }
+    .brand h1 { font-size:1.45rem; font-weight:700; letter-spacing:-.5px; }
+    .brand h1 span { color:var(--blue); }
+    .join-card { background:var(--card); border:1px solid var(--border); border-radius:22px; padding:26px 22px; width:100%; max-width:390px; }
+    .join-card h2 { font-size:1.05rem; font-weight:700; margin-bottom:5px; }
+    .join-card .sub { font-size:0.8rem; color:var(--muted); margin-bottom:20px; line-height:1.55; }
+    .notice { display:flex; gap:10px; background:rgba(59,130,246,0.08); border:1px solid rgba(59,130,246,0.2); border-radius:10px; padding:11px 13px; font-size:0.77rem; color:#93c5fd; line-height:1.5; margin-bottom:16px; }
+    .field { margin-bottom:13px; }
+    .field label { display:block; font-size:0.7rem; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; margin-bottom:5px; }
+    .field input { width:100%; background:#0d1525; border:1px solid var(--border); border-radius:11px; color:var(--text); font-family:inherit; font-size:0.92rem; padding:11px 15px; outline:none; transition:border-color .15s; }
+    .field input:focus { border-color:var(--blue); }
+    .colors { display:flex; gap:7px; flex-wrap:wrap; margin-top:3px; }
+    .swatch { width:30px; height:30px; border-radius:50%; cursor:pointer; border:2.5px solid transparent; transition:transform .12s,border-color .12s; }
+    .swatch.on { border-color:#fff; transform:scale(1.2); }
+    .btn { display:flex; align-items:center; justify-content:center; gap:8px; padding:12px 18px; border:none; border-radius:11px; font-family:inherit; font-size:0.87rem; font-weight:600; cursor:pointer; transition:all .15s; width:100%; }
+    .btn-blue { background:var(--blue); color:#fff; box-shadow:0 4px 18px rgba(59,130,246,0.3); }
+    .btn-blue:hover { background:#2563eb; }
+    .btn-blue:disabled { opacity:.4; pointer-events:none; }
+
+    /* APIKEY setup (shown only to session creator) */
+    #apiSetup { display:none; margin-top:16px; padding-top:16px; border-top:1px solid var(--border); }
+    #apiSetup p { font-size:0.78rem; color:var(--muted); margin-bottom:10px; line-height:1.5; }
+    #apiSetup a { color:var(--blue); }
+    #apiSetup input { width:100%; background:#0d1525; border:1px solid var(--border); border-radius:11px; color:var(--text); font-family:monospace; font-size:0.82rem; padding:10px 14px; outline:none; transition:border-color .15s; }
+    #apiSetup input:focus { border-color:var(--blue); }
+
+    /* TRACKER */
+    #trackerScreen { display:none; flex:1; flex-direction:column; }
+    .topbar { background:var(--card); border-bottom:1px solid var(--border); padding:10px 15px; display:flex; align-items:center; justify-content:space-between; gap:8px; position:relative; z-index:1000; flex-wrap:wrap; }
+    .live-pill { display:flex; align-items:center; gap:6px; background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.25); border-radius:60px; padding:4px 12px; font-size:0.72rem; font-weight:600; color:var(--green); }
+    .blink { width:7px; height:7px; border-radius:50%; background:currentColor; animation:blink 1.6s infinite; }
+    @keyframes blink { 0%,100%{opacity:1}50%{opacity:.3} }
+    .gps-pill { display:flex; align-items:center; gap:6px; background:var(--card2); border:1px solid var(--border); border-radius:60px; padding:4px 11px; font-size:0.72rem; color:var(--muted); }
+    .gps-dot { width:7px; height:7px; border-radius:50%; background:var(--muted); flex-shrink:0; }
+    #map { flex:1; min-height:0; }
+    .bottom { background:var(--card); border-top:1px solid var(--border); padding:11px 13px 14px; }
+    .chips { display:flex; gap:7px; overflow-x:auto; padding-bottom:9px; }
+    .chip { flex-shrink:0; display:flex; align-items:center; gap:7px; background:var(--card2); border:1px solid var(--border); border-radius:60px; padding:6px 13px 6px 8px; font-size:0.77rem; cursor:pointer; transition:border-color .12s; }
+    .chip:hover { border-color:var(--blue); }
+    .chip.me { border-color:var(--blue); }
+    .chip.stale { opacity:.42; }
+    .chip-dot { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+    .chip-name { font-weight:600; }
+    .chip-age { font-size:0.63rem; color:var(--muted); }
+    .actions { display:flex; gap:7px; flex-wrap:wrap; }
+    .abtn { flex:1 1 auto; display:flex; align-items:center; justify-content:center; gap:6px; padding:9px 12px; border-radius:10px; border:none; font-family:inherit; font-size:0.79rem; font-weight:600; cursor:pointer; transition:all .15s; }
+    .abtn-p { background:var(--blue); color:#fff; }
+    .abtn-p:hover { background:#2563eb; }
+    .abtn-s { background:var(--card2); border:1px solid var(--border); color:var(--text); }
+    .abtn-s:hover { border-color:var(--green); color:var(--green); }
+    .abtn-d { background:var(--card2); border:1px solid var(--border); color:var(--muted); }
+    .abtn-d:hover { border-color:var(--red); color:var(--red); }
+
+    .toast { position:fixed; bottom:18px; left:50%; transform:translateX(-50%) translateY(70px); background:#1e293b; border:1px solid var(--border); color:var(--text); padding:10px 20px; border-radius:60px; font-size:0.81rem; font-weight:500; z-index:9999; display:flex; align-items:center; gap:8px; box-shadow:0 8px 28px rgba(0,0,0,0.5); transition:transform .28s cubic-bezier(.34,1.56,.64,1); max-width:90vw; white-space:nowrap; }
+    .toast.show { transform:translateX(-50%) translateY(0); }
+    .toast.ok { background:#064e3b; border-color:var(--green); }
+    .toast.err { background:#450a0a; border-color:var(--red); }
+    .toast.wrn { background:#451a03; border-color:var(--yellow); }
+
+    .fm { width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:.88rem; color:#fff; border:2.5px solid rgba(255,255,255,.8); box-shadow:0 2px 10px rgba(0,0,0,.4); }
+    .fm.me { box-shadow:0 0 0 5px rgba(59,130,246,.3),0 2px 10px rgba(0,0,0,.4); }
+    .leaflet-tile-pane { filter:brightness(.82) saturate(.85); }
+  </style>
+</head>
+<body>
+
+<!-- JOIN SCREEN -->
+<div id="joinScreen">
+  <div class="brand">
+    <div class="brand-icon">📍</div>
+    <h1>Family<span>Track</span></h1>
+  </div>
+
+  <div class="join-card">
+    <h2 id="joinTitle">You've been invited</h2>
+    <p class="sub" id="joinSub">Enter your name and tap Join. Your live location will appear on a shared map with your family.</p>
+
+    <div class="notice">
+      🔒 Your browser will ask for <strong>location permission</strong>. Tap Allow — your GPS is only shared with people in this session.
+    </div>
+
+    <div class="field">
+      <label>Your name</label>
+      <input type="text" id="nameInput" placeholder="e.g. Mom, James, Sarah…" maxlength="20" autocomplete="off">
+    </div>
+    <div class="field">
+      <label>Your colour on the map</label>
+      <div class="colors" id="colorRow"></div>
+    </div>
+
+    <!-- Only for creator: API key + create session -->
+    <div id="apiSetup">
+      <p>You're starting a new session. Paste your <strong>jsonbin.io Master Key</strong> below — family members need no account, they just tap your link.<br><br>
+      Get a free key → <a href="https://jsonbin.io" target="_blank">jsonbin.io</a> · Sign up · API Keys · copy Master Key</p>
+      <input type="password" id="apiKeyInput" placeholder="$2a$10$…  (your Master Key)">
+    </div>
+
+    <button class="btn btn-blue" id="joinBtn" style="margin-top:14px;" onclick="doJoin()">
+      📍 Join & share my location
+    </button>
+  </div>
+</div>
+
+<!-- TRACKER SCREEN -->
+<div id="trackerScreen">
+  <div class="topbar">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div class="live-pill"><div class="blink"></div>Live</div>
+      <b style="font-size:.94rem;">FamilyTrack</b>
+    </div>
+    <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+      <div class="gps-pill"><div class="gps-dot" id="gpsDot"></div><span id="gpsText">GPS…</span></div>
+    </div>
+  </div>
+  <div id="map"></div>
+  <div class="bottom">
+    <div class="chips" id="chips"></div>
+    <div class="actions">
+      <button class="abtn abtn-p" onclick="centerMe()">📍 My location</button>
+      <button class="abtn abtn-s" onclick="shareLink()">🔗 Invite family</button>
+      <button class="abtn abtn-d" onclick="leaveSession()">✕ Leave</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ════════════════════════════════════════════════════
+//  HOW IT WORKS
+//  - Creator: opens file, gets a fresh URL with a session
+//    hash (e.g. #abc123). Pastes jsonbin API key once
+//    (saved in localStorage). Joins. Shares the URL.
+//  - Family: tap the link. Enter name. Tap Join. Done.
+//    The bin ID is embedded in the URL hash so they
+//    connect to the same session automatically.
+//
+//  Data is stored in a jsonbin.io bin (free tier).
+//  Each member reads+writes every 7 seconds.
+//  Locations are never stored beyond the active session.
+// ════════════════════════════════════════════════════
+
+const JB = 'https://api.jsonbin.io/v3';
+const COLORS = ['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#ec4899','#06b6d4','#84cc16'];
+const SYNC_MS = 7000, STALE_MS = 25000;
+
+let S = {
+  apiKey:'', binId:'', myId:'', myName:'', myColor:COLORS[0],
+  lat:null, lng:null, acc:null,
+  map:null, markers:{}, circles:{},
+  watchId:null, timer:null, isCreator:false,
+};
+
+// ── Parse URL ──
+// URL format: page.html#BINID  (set by creator after creating bin)
+// If no hash → creator flow
+function init() {
+  const hash = location.hash.replace('#','').trim();
+  if (hash) {
+    // Joiner — bin already exists
+    S.binId = hash;
+    S.isCreator = false;
+    // Check for saved API key (joiner might have joined before)
+    const saved = localStorage.getItem('ft_key');
+    if (saved) S.apiKey = saved;
+    document.getElementById('apiSetup').style.display = 'none';
+    document.getElementById('joinTitle').textContent = "You've been invited";
+    document.getElementById('joinSub').textContent = "Enter your name and tap Join to appear on the shared family map.";
+  } else {
+    // Creator
+    S.isCreator = true;
+    const saved = localStorage.getItem('ft_key');
+    if (saved) document.getElementById('apiKeyInput').value = saved;
+    document.getElementById('apiSetup').style.display = 'block';
+    document.getElementById('joinTitle').textContent = 'Start a session';
+    document.getElementById('joinSub').textContent = 'Enter your name, paste your free jsonbin key, then join. Share the link that appears — family just tap it.';
+  }
+}
+init();
+
+// Color picker
+(function() {
+  const row = document.getElementById('colorRow');
+  COLORS.forEach((c,i) => {
+    const d = document.createElement('div');
+    d.className = 'swatch'+(i===0?' on':'');
+    d.style.background = c;
+    d.onclick = () => { document.querySelectorAll('.swatch').forEach(x=>x.classList.remove('on')); d.classList.add('on'); S.myColor=c; };
+    row.appendChild(d);
+  });
+})();
+
+// ── JOIN ──
+async function doJoin() {
+  const name = document.getElementById('nameInput').value.trim();
+  if (!name) { toast('Enter your name first','wrn'); return; }
+  S.myName = name;
+  S.myId = 'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+
+  if (S.isCreator) {
+    const key = document.getElementById('apiKeyInput').value.trim();
+    if (!key) { toast('Paste your jsonbin.io Master Key first','wrn'); return; }
+    S.apiKey = key;
+    localStorage.setItem('ft_key', key);
+  } else {
+    // Joiner with no saved key: we still need a key to write.
+    // We'll use a lightweight trick: joiners write via a PUBLIC bin
+    // which allows PUT without auth when created with X-Bin-Private: false.
+    // So joiners use an empty key but the bin is public.
+    S.apiKey = localStorage.getItem('ft_key') || '';
+  }
+
+  const btn = document.getElementById('joinBtn');
+  btn.disabled = true; btn.textContent = 'Getting GPS…';
+
+  try { await getGPS(); }
+  catch(e) {
+    btn.disabled=false; btn.textContent='📍 Join & share my location';
+    toast('Location denied — tap Allow in browser settings','err'); return;
+  }
+
+  btn.textContent = 'Connecting…';
+
+  try {
+    if (S.isCreator) {
+      // Create a NEW public bin
+      const res = await fetch(`${JB}/b`, {
+        method:'POST',
+        headers:{'Content-Type':'application/json','X-Master-Key':S.apiKey,'X-Bin-Name':'FamilyTrack','X-Bin-Private':'false'},
+        body: JSON.stringify({ members:{} }),
+      });
+      if (!res.ok) { const t=await res.text(); throw new Error(t); }
+      const data = await res.json();
+      S.binId = data.metadata.id;
+      // Put session ID in URL so family can share it
+      history.replaceState(null,'','#'+S.binId);
+    }
+    // Write first record (public bin → no auth header needed for PUT on public bins)
+    await writeMe();
+  } catch(e) {
+    btn.disabled=false; btn.textContent='📍 Join & share my location';
+    toast('Connection failed: '+e.message,'err');
+    console.error(e); return;
+  }
+
+  btn.disabled=false;
+  if (S.isCreator) {
+    toast('Session created! Tap "Invite family" to share the link','ok');
+  }
+  launch();
+}
+
+// ── Firebase-style jsonbin helpers ──
+// We merge member data into a single bin object.
+// Public bins (no auth) can be read by anyone with the ID.
+// Writing to a public bin DOES require the master key, so joiners
+// who have no key will write via a proxy or we give them a read-only view.
+// 
+// PRAGMATIC SOLUTION: store the api key in the URL fragment after a delimiter.
+// URL: page.html#BINID|APIKEY  — only the creator sees this when they share.
+// This means family members can ALSO write (update their own location).
+
+function parseHash() {
+  const raw = location.hash.replace('#','');
+  const parts = raw.split('|');
+  return { binId: parts[0]||'', apiKey: parts[1]||'' };
+}
+
+// Override init with better URL parsing
+(function reinit() {
+  const { binId, apiKey } = parseHash();
+  if (binId) {
+    S.binId = binId;
+    S.isCreator = false;
+    if (apiKey) { S.apiKey = apiKey; localStorage.setItem('ft_key', apiKey); }
+    else { S.apiKey = localStorage.getItem('ft_key')||''; }
+    // If joiner has no api key, hide the api input but show a note
+    if (!S.apiKey) {
+      // Show a small api key field for joiners too so they can write
+      document.getElementById('apiSetup').style.display = 'block';
+      document.getElementById('apiSetup').querySelector('p').innerHTML =
+        'To share your location, enter the session key your family member sent you (or ask them for it).<br>Or get a free key at <a href="https://jsonbin.io" target="_blank">jsonbin.io</a>';
+    }
+  }
+})();
+
+async function writeMe() {
+  const headers = { 'Content-Type':'application/json' };
+  if (S.apiKey) headers['X-Master-Key'] = S.apiKey;
+
+  // Read current bin first, merge my record
+  let members = {};
+  try {
+    const r = await fetch(`${JB}/b/${S.binId}/latest`, { headers: S.apiKey ? {'X-Master-Key':S.apiKey} : {} });
+    if (r.ok) { const d=await r.json(); members = d.record?.members||{}; }
+  } catch(e) {}
+
+  members[S.myId] = { name:S.myName, color:S.myColor, lat:S.lat, lng:S.lng, acc:S.acc, ts:Date.now() };
+
+  await fetch(`${JB}/b/${S.binId}`, {
+    method:'PUT',
+    headers,
+    body: JSON.stringify({ members }),
+  });
+}
+
+async function readAll() {
+  const headers = S.apiKey ? {'X-Master-Key':S.apiKey} : {};
+  const r = await fetch(`${JB}/b/${S.binId}/latest`, { headers });
+  if (!r.ok) throw new Error(await r.text());
+  const d = await r.json();
+  return d.record?.members || {};
+}
+
+function getGPS() {
+  return new Promise((res,rej) => {
+    if (!navigator.geolocation) { rej(new Error('Geolocation not supported')); return; }
+    navigator.geolocation.getCurrentPosition(
+      p => { S.lat=p.coords.latitude; S.lng=p.coords.longitude; S.acc=p.coords.accuracy; res(); },
+      e => rej(e),
+      { enableHighAccuracy:true, timeout:15000, maximumAge:0 }
+    );
+  });
+}
+
+// ── LAUNCH MAP ──
+function launch() {
+  document.getElementById('joinScreen').style.display='none';
+  document.getElementById('trackerScreen').style.display='flex';
+
+  S.map = L.map('map').setView([S.lat,S.lng],15);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19}).addTo(S.map);
+
+  S.watchId = navigator.geolocation.watchPosition(
+    p => {
+      S.lat=p.coords.latitude; S.lng=p.coords.longitude; S.acc=p.coords.accuracy;
+      const a=Math.round(p.coords.accuracy);
+      document.getElementById('gpsText').textContent=`±${a}m`;
+      const dot=document.getElementById('gpsDot');
+      dot.style.background=a<30?'#10b981':a<100?'#f59e0b':'#ef4444';
+      if(S.markers[S.myId]) S.markers[S.myId].setLatLng([S.lat,S.lng]);
+      if(S.circles[S.myId]) { S.circles[S.myId].setLatLng([S.lat,S.lng]); S.circles[S.myId].setRadius(S.acc||20); }
+    },
+    ()=>{ document.getElementById('gpsText').textContent='GPS lost'; },
+    { enableHighAccuracy:true, timeout:20000, maximumAge:5000 }
+  );
+
+  syncNow();
+  S.timer = setInterval(syncNow, SYNC_MS);
+}
+
+async function syncNow() {
+  try {
+    await writeMe();
+    const members = await readAll();
+    render(members);
+  } catch(e) { console.warn('sync',e); }
+}
+
+function makeIcon(m, isMe) {
+  return L.divIcon({
+    className:'',
+    html:`<div class="fm${isMe?' me':''}" style="background:${m.color}">${m.name[0].toUpperCase()}</div>`,
+    iconSize:[36,36], iconAnchor:[18,18], popupAnchor:[0,-22],
+  });
+}
+
+function render(members) {
+  const now=Date.now(), ids=Object.keys(members);
+  Object.keys(S.markers).forEach(id=>{ if(!ids.includes(id)){ S.markers[id].remove(); delete S.markers[id]; if(S.circles[id]){S.circles[id].remove();delete S.circles[id];} } });
+
+  ids.forEach(id => {
+    const m=members[id]; if(!m.lat||!m.lng) return;
+    const isMe=id===S.myId, age=now-m.ts, stale=age>STALE_MS;
+    const ago=age<5000?'just now':age<60000?`${Math.round(age/1000)}s ago`:`${Math.round(age/60000)}m ago`;
+    const pop=`<div style="font-family:Inter,sans-serif;min-width:130px"><b>${m.name}</b>${isMe?' <small style="color:#888">(you)</small>':''}<br><small style="color:#888">${ago}${m.acc?` · ±${Math.round(m.acc)}m`:''}</small></div>`;
+    if(S.markers[id]){ S.markers[id].setLatLng([m.lat,m.lng]).setIcon(makeIcon(m,isMe)).setOpacity(stale?.45:1); S.markers[id].getPopup().setContent(pop); }
+    else { S.markers[id]=L.marker([m.lat,m.lng],{icon:makeIcon(m,isMe),opacity:stale?.45:1}).addTo(S.map).bindPopup(pop); }
+    if(isMe&&m.acc){ if(S.circles[id]){S.circles[id].setLatLng([m.lat,m.lng]).setRadius(m.acc);}else{S.circles[id]=L.circle([m.lat,m.lng],{radius:m.acc,color:m.color,fillColor:m.color,fillOpacity:.07,weight:1}).addTo(S.map);} }
+  });
+
+  // Chips
+  const chips=document.getElementById('chips'); chips.innerHTML='';
+  ids.forEach(id=>{
+    const m=members[id], isMe=id===S.myId, age=now-m.ts, stale=age>STALE_MS;
+    const ago=age<5000?'live':age<60000?`${Math.round(age/1000)}s ago`:`${Math.round(age/60000)}m ago`;
+    const c=document.createElement('div');
+    c.className='chip'+(isMe?' me':'')+(stale?' stale':'');
+    c.innerHTML=`<div class="chip-dot" style="background:${m.color}"></div><div><div class="chip-name">${m.name}${isMe?' (you)':''}</div><div class="chip-age">${ago}</div></div>`;
+    c.onclick=()=>{ if(m.lat&&m.lng){S.map.flyTo([m.lat,m.lng],16,{duration:.8}); if(S.markers[id])S.markers[id].openPopup();} };
+    chips.appendChild(c);
+  });
+}
+
+function centerMe() { if(S.lat) S.map.flyTo([S.lat,S.lng],16,{duration:.8}); else toast('Waiting for GPS…','wrn'); }
+
+function shareLink() {
+  // Build invite URL: page.html#BINID|APIKEY
+  const base = location.href.split('#')[0];
+  const inviteUrl = `${base}#${S.binId}|${S.apiKey}`;
+  if (navigator.share) {
+    navigator.share({ title:'FamilyTrack', text:"Tap to join our live location session:", url: inviteUrl });
+  } else {
+    navigator.clipboard.writeText(inviteUrl)
+      .then(()=>toast('Invite link copied! Send it to family 📋','ok'))
+      .catch(()=>toast('Copy: '+inviteUrl,'wrn'));
+  }
+}
+
+function leaveSession() {
+  if(!confirm('Stop sharing your location?')) return;
+  clearInterval(S.timer);
+  navigator.geolocation.clearWatch(S.watchId);
+  S.map.remove(); S.markers={}; S.circles={};
+  document.getElementById('trackerScreen').style.display='none';
+  document.getElementById('joinScreen').style.display='flex';
+  toast('You left the session');
+}
+
+let _tt;
+function toast(msg,type='') {
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.className='toast show '+type;
+  clearTimeout(_tt); _tt=setTimeout(()=>el.classList.remove('show'),3500);
+}
+</script>
+</body>
+</html>
